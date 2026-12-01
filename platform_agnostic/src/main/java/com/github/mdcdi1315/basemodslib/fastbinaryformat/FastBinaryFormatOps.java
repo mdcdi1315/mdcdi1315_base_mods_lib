@@ -33,58 +33,142 @@ public final class FastBinaryFormatOps
 
     private FastBinaryFormatOps() {}
 
-    @Override
-    public NullBinaryFormatEntry empty() { return NullBinaryFormatEntry.INSTANCE; }
-
-    @Override
-    public <U> U convertTo(DynamicOps<U> outOps, BinaryFormatEntry input) { return new ConvertAnyToTD_Mapper<>(outOps).function(input); }
-
     private record ConvertAnyToTD_Mapper<TD>(DynamicOps<TD> ops)
         implements Func2<BinaryFormatEntry, TD>
     {
-        private record ConvertToConcreteValuesMapper<TD>(ConvertAnyToTD_Mapper<TD> mapper)
-                implements Func2<Map.Entry<String, BinaryFormatEntry>, Pair<TD, TD>>
+        private Pair<TD, TD> MapEntryDirect(Map.Entry<String, BinaryFormatEntry> input)
         {
-            @Override
-            public Pair<TD, TD> function(Map.Entry<String, BinaryFormatEntry> input) {
-                return new Pair<>(
-                        mapper.ops.createString(input.getKey()),
-                        mapper.function(input.getValue())
-                );
-            }
+            return new Pair<>(
+                    ops.createString(input.getKey()),
+                    function(input.getValue())
+            );
         }
 
         @Override
-        public TD function(BinaryFormatEntry input) {
+        public TD function(BinaryFormatEntry input)
+        {
             return switch (input) {
                 case NullBinaryFormatEntry n -> ops.empty();
-                case BooleanBinaryFormatEntry b -> ops.createBoolean(b.GetValue());
-                case ByteBinaryFormatEntry b -> ops.createByte(b.GetValue());
-                case ShortBinaryFormatEntry s -> ops.createShort(s.GetValue());
                 case IntBinaryFormatEntry i -> ops.createInt(i.GetValue());
                 case LongBinaryFormatEntry l -> ops.createLong(l.GetValue());
+                case ByteBinaryFormatEntry b -> ops.createByte(b.GetValue());
                 case FloatBinaryFormatEntry f -> ops.createFloat(f.GetValue());
+                case ShortBinaryFormatEntry s -> ops.createShort(s.GetValue());
                 case DoubleBinaryFormatEntry d -> ops.createDouble(d.GetValue());
-                case SevenBitEncodedIntBinaryFormatEntry gi -> ops.createInt(gi.GetValue());
+                case BooleanBinaryFormatEntry b -> ops.createBoolean(b.GetValue());
                 case BaseStringBinaryFormatEntry s -> ops.createString(s.GetValue());
+                case SevenBitEncodedIntBinaryFormatEntry gi -> ops.createInt(gi.GetValue());
                 case ArrayBinaryFormatEntry a -> ops.createList(a.AsStream().map(this));
-                case ObjectBinaryFormatEntry o -> ops.createMap(o.AsStream().map(new ConvertToConcreteValuesMapper<>(this)));
-                case ByteFixedArrayBinaryFormatEntry b -> ops.createByteList(ByteBuffer.wrap(b.GetData()));
                 case IntFixedArrayBinaryFormatEntry b -> ops.createIntList(Arrays.stream(b.GetData()));
+                case ObjectBinaryFormatEntry o -> ops.createMap(o.AsStream().map(this::MapEntryDirect));
                 case LongFixedArrayBinaryFormatEntry b -> ops.createLongList(Arrays.stream(b.GetData()));
+                case ByteFixedArrayBinaryFormatEntry b -> ops.createByteList(ByteBuffer.wrap(b.GetData()));
                 default -> throw new RuntimeException("Unknown BinaryFormatEntry " + input);
             };
         }
     }
 
+    private record MapToObj_Byte(byte[] array)
+        implements IntFunction<ByteBinaryFormatEntry>
+    {
+        @Override
+        public ByteBinaryFormatEntry apply(int value) { return new ByteBinaryFormatEntry(array[value]); }
+    }
+
+    private record MapToObj_Float(float[] array)
+        implements IntFunction<FloatBinaryFormatEntry>
+    {
+        @Override
+        public FloatBinaryFormatEntry apply(int value) { return new FloatBinaryFormatEntry(array[value]); }
+    }
+
+    private record MapToObj_Short(short[] array)
+        implements IntFunction<ShortBinaryFormatEntry>
+    {
+        @Override
+        public ShortBinaryFormatEntry apply(int value) { return new ShortBinaryFormatEntry(array[value]); }
+    }
+
+    private static DataResult<BinaryFormatEntry> MergeToMap_Internal(ObjectBinaryFormatEntry map, BinaryFormatEntry key, BinaryFormatEntry value)
+    {
+        if (key instanceof BaseStringBinaryFormatEntry e) {
+            ObjectBinaryFormatEntry r = map.clone();
+            r.UpdateField(e.GetValue(), value);
+            return DataResult.success(r);
+        } else {
+            return CodecUtils.CreateErrorDataResult("Key is not a string value.");
+        }
+    }
+
+    private static void MapIntEntry(BinaryFormatEntry entry, java.util.function.IntConsumer mapper)
+    {
+        if (entry instanceof IntBinaryFormatEntry gi) {
+            mapper.accept(gi.GetValue());
+        } else if (entry instanceof SevenBitEncodedIntBinaryFormatEntry svgi) {
+            mapper.accept(svgi.GetValue());
+        }
+    }
+
+    private static void MapLongEntry(BinaryFormatEntry entry, java.util.function.LongConsumer mapper)
+    {
+        if (entry instanceof LongBinaryFormatEntry gi) { mapper.accept(gi.GetValue()); }
+    }
+
+    private static Pair<BinaryFormatEntry, BinaryFormatEntry> GetMapValuesMapper(Map.Entry<String, BinaryFormatEntry> input)
+    {
+        return new Pair<>(
+                new UTF16LEStringBinaryFormatEntry(input.getKey()),
+                input.getValue()
+        );
+    }
+
+    @Override
+    public NullBinaryFormatEntry empty() { return NullBinaryFormatEntry.INSTANCE; }
+
+    @Override
+    public ArrayBinaryFormatEntry emptyList() { return new ArrayBinaryFormatEntry(); }
+
+    @Override
+    public ObjectBinaryFormatEntry emptyMap() { return new ObjectBinaryFormatEntry(); }
+
+    @Override
+    public IntBinaryFormatEntry createInt(int value) { return new IntBinaryFormatEntry(value); }
+
+    @Override
+    public ByteBinaryFormatEntry createByte(byte value) { return new ByteBinaryFormatEntry(value); }
+
+    @Override
+    public LongBinaryFormatEntry createLong(long value) { return new LongBinaryFormatEntry(value); }
+
+    @Override
+    public FloatBinaryFormatEntry createFloat(float value) { return new FloatBinaryFormatEntry(value); }
+
+    @Override
+    public ShortBinaryFormatEntry createShort(short value) { return new ShortBinaryFormatEntry(value); }
+
+    @Override
+    public DoubleBinaryFormatEntry createDouble(double value) { return new DoubleBinaryFormatEntry(value); }
+
+    @Override
+    public BinaryFormatEntry createString(String value) { return new UTF16LEStringBinaryFormatEntry(value); }
+
+    @Override
+    public <U> U convertTo(DynamicOps<U> outOps, BinaryFormatEntry input) { return new ConvertAnyToTD_Mapper<>(outOps).function(input); }
+
+    @Override
+    public Number getNumberValue(BinaryFormatEntry input, Number defaultValue) { return getNumberValue(input).result().orElse(defaultValue); }
+
+    @Override
+    public BooleanBinaryFormatEntry createBoolean(boolean value) { return value ? BooleanBinaryFormatEntry.TRUE : BooleanBinaryFormatEntry.FALSE; }
+
     @Override
     public DataResult<Number> getNumberValue(BinaryFormatEntry input)
     {
         return switch (input) {
-            case ByteBinaryFormatEntry b -> DataResult.success(b.GetValue());
-            case ShortBinaryFormatEntry s -> DataResult.success(s.GetValue());
             case IntBinaryFormatEntry i -> DataResult.success(i.GetValue());
+            case ByteBinaryFormatEntry b -> DataResult.success(b.GetValue());
             case LongBinaryFormatEntry l -> DataResult.success(l.GetValue());
+            case ShortBinaryFormatEntry s -> DataResult.success(s.GetValue());
             case FloatBinaryFormatEntry f -> DataResult.success(f.GetValue());
             case DoubleBinaryFormatEntry d -> DataResult.success(d.GetValue());
             case SevenBitEncodedIntBinaryFormatEntry si -> DataResult.success(si.GetValue());
@@ -125,9 +209,6 @@ public final class FastBinaryFormatOps
             return CodecUtils.CreateDotNetFormattedErrorDataResult("Not a string type: {0}", input);
         }
     }
-
-    @Override
-    public BinaryFormatEntry createString(String value) { return new UTF16LEStringBinaryFormatEntry(value); }
 
     @Override
     public DataResult<BinaryFormatEntry> mergeToList(BinaryFormatEntry list, BinaryFormatEntry value)
@@ -173,110 +254,11 @@ public final class FastBinaryFormatOps
         }
     }
 
-    private DataResult<BinaryFormatEntry> MergeToMap_Internal(ObjectBinaryFormatEntry map, BinaryFormatEntry key, BinaryFormatEntry value)
-    {
-        if (key instanceof BaseStringBinaryFormatEntry e) {
-            ObjectBinaryFormatEntry r = map.clone();
-            r.UpdateField(e.GetValue(), value);
-            return DataResult.success(r);
-        } else {
-            return CodecUtils.CreateErrorDataResult("Key is not a string value.");
-        }
-    }
-
-    private record GetMapValues_Mapper()
-        implements Func2<Map.Entry<String, BinaryFormatEntry>, Pair<BinaryFormatEntry, BinaryFormatEntry>>
-    {
-        @Override
-        public Pair<BinaryFormatEntry, BinaryFormatEntry> function(Map.Entry<String, BinaryFormatEntry> input)
-        {
-            return new Pair<>(
-                    new UTF16LEStringBinaryFormatEntry(input.getKey()),
-                    input.getValue()
-            );
-        }
-    }
-
-    @Override
-    public DataResult<Stream<Pair<BinaryFormatEntry, BinaryFormatEntry>>> getMapValues(BinaryFormatEntry input)
-    {
-        if (input instanceof ObjectBinaryFormatEntry e) {
-            return DataResult.success(e.AsStream().map(new GetMapValues_Mapper()));
-        } else if (input instanceof NullBinaryFormatEntry) {
-            return DataResult.success(Stream.empty());
-        } else {
-            return CodecUtils.CreateDotNetFormattedErrorDataResult("Input not either empty or an object: {0}", input);
-        }
-    }
-
-    @Override
-    public BinaryFormatEntry createMap(Stream<Pair<BinaryFormatEntry, BinaryFormatEntry>> map)
-    {
-        ObjectBinaryFormatEntry ret = new ObjectBinaryFormatEntry();
-        Iterator<Pair<BinaryFormatEntry, BinaryFormatEntry>> iterator = map.iterator();
-        BinaryFormatEntry key, value;
-        while (iterator.hasNext())
-        {
-            Pair<BinaryFormatEntry, BinaryFormatEntry> pair = iterator.next();
-            key = pair.getFirst();
-            value = pair.getSecond();
-            if (key instanceof BaseStringBinaryFormatEntry e) {
-                ret.UpdateField(e.GetValue(), value);
-            } else {
-                throw new IllegalStateException("Key is not a string value.");
-            }
-        }
-        return ret;
-    }
-
-    @Override
-    public DataResult<Stream<BinaryFormatEntry>> getStream(BinaryFormatEntry input)
-    {
-        return switch (input) {
-            case ArrayBinaryFormatEntry a -> DataResult.success(a.AsStream());
-            case ByteFixedArrayBinaryFormatEntry b ->
-                    DataResult.success(IntStream.range(0, b.GetSize()).mapToObj(new MapToObj_Byte(b.GetData())));
-            case FloatFixedArrayBinaryFormatEntry b ->
-                    DataResult.success(IntStream.range(0, b.GetSize()).mapToObj(new MapToObj_Float(b.GetData())));
-            case ShortFixedArrayBinaryFormatEntry b ->
-                    DataResult.success(IntStream.range(0, b.GetSize()).mapToObj(new MapToObj_Short(b.GetData())));
-            case IntFixedArrayBinaryFormatEntry b ->
-                    DataResult.success(Arrays.stream(b.GetData()).mapToObj(IntBinaryFormatEntry::new));
-            case LongFixedArrayBinaryFormatEntry b ->
-                    DataResult.success(Arrays.stream(b.GetData()).mapToObj(LongBinaryFormatEntry::new));
-            case DoubleFixedArrayBinaryFormatEntry b ->
-                    DataResult.success(Arrays.stream(b.GetData()).mapToObj(DoubleBinaryFormatEntry::new));
-            default -> CodecUtils.CreateDotNetFormattedErrorDataResult("Not a list or array type: {0}", input);
-        };
-    }
-
-    private record MapToObj_Byte(byte[] array)
-        implements IntFunction<ByteBinaryFormatEntry>
-    {
-        @Override
-        public ByteBinaryFormatEntry apply(int value) { return new ByteBinaryFormatEntry(array[value]); }
-    }
-
-    private record MapToObj_Float(float[] array)
-        implements IntFunction<FloatBinaryFormatEntry>
-    {
-        @Override
-        public FloatBinaryFormatEntry apply(int value) { return new FloatBinaryFormatEntry(array[value]); }
-    }
-
-    private record MapToObj_Short(short[] array)
-        implements IntFunction<ShortBinaryFormatEntry>
-    {
-        @Override
-        public ShortBinaryFormatEntry apply(int value) { return new ShortBinaryFormatEntry(array[value]); }
-    }
-
     @Override
     public BinaryFormatEntry createList(Stream<BinaryFormatEntry> input)
     {
         ArrayBinaryFormatEntry array = new ArrayBinaryFormatEntry();
-        Iterator<BinaryFormatEntry> iterator = input.iterator();
-        while (iterator.hasNext()) { array.Add(iterator.next()); }
+        input.iterator().forEachRemaining(array::Add);
         array.Optimize();
         return array;
     }
@@ -294,19 +276,8 @@ public final class FastBinaryFormatOps
     public DataResult<IntStream> getIntStream(BinaryFormatEntry input)
     {
         return switch (input) {
-            case ArrayBinaryFormatEntry a -> {
-                IntStream.Builder builder = IntStream.builder();
-                for (BinaryFormatEntry i : a)
-                {
-                    if (i instanceof IntBinaryFormatEntry gi) {
-                        builder.add(gi.GetValue());
-                    } else if (i instanceof SevenBitEncodedIntBinaryFormatEntry svgi) {
-                        builder.add(svgi.GetValue());
-                    }
-                }
-                yield DataResult.success(builder.build());
-            }
             case IntFixedArrayBinaryFormatEntry b -> DataResult.success(Arrays.stream(b.GetData()));
+            case ArrayBinaryFormatEntry a -> DataResult.success(a.AsStream().mapMultiToInt(FastBinaryFormatOps::MapIntEntry));
             default -> CodecUtils.CreateDotNetFormattedErrorDataResult("Not an integer fixed array or array type: {0}", input);
         };
     }
@@ -315,15 +286,8 @@ public final class FastBinaryFormatOps
     public DataResult<LongStream> getLongStream(BinaryFormatEntry input)
     {
         return switch (input) {
-            case ArrayBinaryFormatEntry a -> {
-                LongStream.Builder builder = LongStream.builder();
-                for (BinaryFormatEntry i : a)
-                {
-                    if (i instanceof LongBinaryFormatEntry gi) { builder.add(gi.GetValue()); }
-                }
-                yield DataResult.success(builder.build());
-            }
             case LongFixedArrayBinaryFormatEntry b -> DataResult.success(Arrays.stream(b.GetData()));
+            case ArrayBinaryFormatEntry a -> DataResult.success(a.AsStream().mapMultiToLong(FastBinaryFormatOps::MapLongEntry));
             default -> CodecUtils.CreateDotNetFormattedErrorDataResult("Not a long integer fixed array or array type: {0}", input);
         };
     }
@@ -363,27 +327,6 @@ public final class FastBinaryFormatOps
             return CodecUtils.CreateDotNetFormattedErrorDataResult("Not an object: {0}", input);
         }
     }
-
-    @Override
-    public IntBinaryFormatEntry createInt(int value) { return new IntBinaryFormatEntry(value); }
-
-    @Override
-    public ByteBinaryFormatEntry createByte(byte value) { return new ByteBinaryFormatEntry(value); }
-
-    @Override
-    public LongBinaryFormatEntry createLong(long value) { return new LongBinaryFormatEntry(value); }
-
-    @Override
-    public FloatBinaryFormatEntry createFloat(float value) { return new FloatBinaryFormatEntry(value); }
-
-    @Override
-    public ShortBinaryFormatEntry createShort(short value) { return new ShortBinaryFormatEntry(value); }
-
-    @Override
-    public DoubleBinaryFormatEntry createDouble(double value) { return new DoubleBinaryFormatEntry(value); }
-
-    @Override
-    public BooleanBinaryFormatEntry createBoolean(boolean value) { return value ? BooleanBinaryFormatEntry.TRUE : BooleanBinaryFormatEntry.FALSE; }
 
     @Override
     public DataResult<BinaryFormatEntry> get(BinaryFormatEntry input, String key)
@@ -468,13 +411,54 @@ public final class FastBinaryFormatOps
     }
 
     @Override
-    public Number getNumberValue(BinaryFormatEntry input, Number defaultValue) { return getNumberValue(input).result().orElse(defaultValue); }
+    public DataResult<Stream<Pair<BinaryFormatEntry, BinaryFormatEntry>>> getMapValues(BinaryFormatEntry input)
+    {
+        if (input instanceof ObjectBinaryFormatEntry e) {
+            return DataResult.success(e.AsStream().map(FastBinaryFormatOps::GetMapValuesMapper));
+        } else if (input instanceof NullBinaryFormatEntry) {
+            return DataResult.success(Stream.empty());
+        } else {
+            return CodecUtils.CreateDotNetFormattedErrorDataResult("Input not either empty or an object: {0}", input);
+        }
+    }
 
     @Override
-    public ArrayBinaryFormatEntry emptyList() { return new ArrayBinaryFormatEntry(); }
+    public BinaryFormatEntry createMap(Stream<Pair<BinaryFormatEntry, BinaryFormatEntry>> map)
+    {
+        ObjectBinaryFormatEntry ret = new ObjectBinaryFormatEntry();
+        var iterator = map.iterator();
+        while (iterator.hasNext())
+        {
+            var pair = iterator.next();
+            if (pair.getFirst() instanceof BaseStringBinaryFormatEntry e) {
+                ret.UpdateField(e.GetValue(), pair.getSecond());
+            } else {
+                throw new IllegalStateException("Key is not a string value.");
+            }
+        }
+        return ret;
+    }
 
     @Override
-    public ObjectBinaryFormatEntry emptyMap() { return new ObjectBinaryFormatEntry(); }
+    public DataResult<Stream<BinaryFormatEntry>> getStream(BinaryFormatEntry input)
+    {
+        return switch (input) {
+            case ArrayBinaryFormatEntry a -> DataResult.success(a.AsStream());
+            case ByteFixedArrayBinaryFormatEntry b ->
+                    DataResult.success(IntStream.range(0, b.GetSize()).mapToObj(new MapToObj_Byte(b.GetData())));
+            case FloatFixedArrayBinaryFormatEntry b ->
+                    DataResult.success(IntStream.range(0, b.GetSize()).mapToObj(new MapToObj_Float(b.GetData())));
+            case ShortFixedArrayBinaryFormatEntry b ->
+                    DataResult.success(IntStream.range(0, b.GetSize()).mapToObj(new MapToObj_Short(b.GetData())));
+            case IntFixedArrayBinaryFormatEntry b ->
+                    DataResult.success(Arrays.stream(b.GetData()).mapToObj(IntBinaryFormatEntry::new));
+            case LongFixedArrayBinaryFormatEntry b ->
+                    DataResult.success(Arrays.stream(b.GetData()).mapToObj(LongBinaryFormatEntry::new));
+            case DoubleFixedArrayBinaryFormatEntry b ->
+                    DataResult.success(Arrays.stream(b.GetData()).mapToObj(DoubleBinaryFormatEntry::new));
+            default -> CodecUtils.CreateDotNetFormattedErrorDataResult("Not a list or array type: {0}", input);
+        };
+    }
 
     @Override
     public String toString() { return "Fast Binary Format Ops"; }

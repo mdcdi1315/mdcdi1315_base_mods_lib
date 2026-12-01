@@ -1,6 +1,7 @@
 package com.github.mdcdi1315.basemodslib.fluid;
 
 import com.github.mdcdi1315.DotNetLayer.System.ArgumentNullException;
+import com.github.mdcdi1315.DotNetLayer.System.Diagnostics.CodeAnalysis.NotNull;
 import com.github.mdcdi1315.DotNetLayer.System.Diagnostics.CodeAnalysis.ConstantExpected;
 
 import com.github.mdcdi1315.basemodslib.Contract;
@@ -35,8 +36,9 @@ public interface IFluidRegistrar
      * @throws RegistryObjectNotFoundException {@code location} was not found in the fluid registry.
      * @since 1.0.15
      */
+    @NotNull
     @SuppressWarnings("unchecked")
-    public static <T extends Fluid> T GetFluid(Identifier location)
+    static <T extends Fluid> T GetFluid(Identifier location)
             throws ArgumentNullException, RegistryObjectNotFoundException
     {
         return (T) RegistryUtils.GetRegistryObjectChecked(BuiltInRegistries.FLUID, location);

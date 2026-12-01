@@ -1,10 +1,10 @@
 package com.github.mdcdi1315.basemodslib.codecs;
 
 import com.github.mdcdi1315.basemodslib.BaseModsLib;
+import com.github.mdcdi1315.basemodslib.utils.annotations.APIStatus;
 
 import com.mojang.serialization.Codec;
 
-import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -20,7 +20,10 @@ import java.util.Optional;
 /**
  * Defines a codec for {@link ItemStack}s that it's object data will not be changed between versions of the mod and Minecraft versions. <br />
  * Its instance is retrieved through the {@link StableItemStackCodec#INSTANCE} field.
+ * @deprecated Use the {@link net.minecraft.world.item.ItemStackTemplate#CODEC} instead, with the {@link DataComponents#CUSTOM_DATA} component instead.
  */
+@Deprecated(forRemoval = true, since = "1.0.42-beta10")
+@APIStatus(Status = APIStatus.Status.DEPRECATED, Since = "1.0.42-beta10")
 public final class StableItemStackCodec
 {
     // Do not let anyone instantiate this class.
@@ -44,50 +47,36 @@ public final class StableItemStackCodec
         builder.set(type, (T)value);
     }
 
+    @SuppressWarnings("OptionalIsPresent")
     private static void SetNewPatchItem(DataComponentPatch.Builder builder , Map.Entry<DataComponentType<?> , Optional<?>> ent)
     {
-        Optional<?> opt = ent.getValue();
+        var opt = ent.getValue();
         if (opt.isPresent()) {
-            SetNewPatchItemIndirection2(builder , ent.getKey() , opt.get());
+            SetNewPatchItemIndirection2(builder, ent.getKey(), opt.get());
         }
     }
 
-    @SuppressWarnings("unchecked")
     private static Optional<CompoundTag> FindCustomDataOrEmpty(ItemStack is)
     {
-        for (var i : is.getComponentsPatch().entrySet())
-        {
-            // Always one or no custom data will be defined.
-            if (i.getKey() == DataComponents.CUSTOM_DATA)
-            {
-                // Get the tag
-                return (Optional<CompoundTag>) i.getValue();
-            }
-        }
-        // Return an empty one in all other cases.
-        return Optional.empty();
+        return Optional
+                .ofNullable(is.get(DataComponents.CUSTOM_DATA))
+                .map(CustomData::copyTag);
     }
 
-    private static ItemStack CreateItemStack(Item item , int count , Optional<CompoundTag> ct , DataComponentPatch p)
+    @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
+    private static ItemStack CreateItemStack(Item item, int count, Optional<CompoundTag> ct, DataComponentPatch p)
     {
-        if (ct.isPresent())
-        {
+        if (ct.isPresent()) {
             BaseModsLib.LOGGER.warn("""
 STABLEITEMSTACK: Due to Minecraft's changes the item stack can no longer accept NBT tags directly.
 The mod will do hard work to define your data directly, but you should define a data component patch in place of the tag data.
 This field will not be deprecated in the subsequent releases of the mod (except if something in Minecraft changes).""");
-            CustomData cd = CustomData.of(ct.get());
             DataComponentPatch.Builder builder = DataComponentPatch.builder();
-            builder.set(DataComponents.CUSTOM_DATA , cd);
-            if (!p.isEmpty())
-            {
-                for (var i : p.entrySet())
-                {
-                    SetNewPatchItem(builder , i);
-                }
-            }
-            return new ItemStack(Holder.direct(item), count, builder.build());
+            builder.set(DataComponents.CUSTOM_DATA, CustomData.of(ct.get()));
+            for (var i : p.entrySet()) { SetNewPatchItem(builder, i); }
+            return new ItemStack(item.builtInRegistryHolder(), count, builder.build());
+        } else {
+            return new ItemStack(item.builtInRegistryHolder(), count, p);
         }
-        return new ItemStack(Holder.direct(item) , count , p);
     }
 }

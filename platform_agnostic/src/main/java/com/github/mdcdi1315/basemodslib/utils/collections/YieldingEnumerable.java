@@ -14,14 +14,15 @@ import com.github.mdcdi1315.DotNetLayer.System.Diagnostics.CodeAnalysis.AllowNul
 import com.github.mdcdi1315.basemodslib.utils.annotations.Pure;
 import com.github.mdcdi1315.basemodslib.utils.annotations.APIStatus;
 
+import java.util.concurrent.Executor;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ForkJoinPool;
 
 /**
  * Provides an {@link IEnumerable} implementation that returns
  * elements as they are submitted by an executing action.
- * @apiNote Note that the action is executed in the {@linkplain ForkJoinPool Fork-Join Pool},
- * so make sure that your method is written in a thread-safe manner.
+ * @apiNote Note that the action may be executed in a multithreaded dispatcher,
+ * such as the {@linkplain ForkJoinPool Fork-Join pool}.
  * @param <T> The type of the elements to return.
  * @param <TState> Additional state data required for executing the action.
  * @since 1.0.42
@@ -31,6 +32,7 @@ public final class YieldingEnumerable<T, TState>
     implements IEnumerable<T>
 {
     private final TState state;
+    private final Executor executor;
     private final Action1<IYieldActionData<T, TState>> action;
 
     /**
@@ -74,6 +76,26 @@ public final class YieldingEnumerable<T, TState>
         ArgumentNullException.ThrowIfNull(action, "action");
         this.state = state;
         this.action = action;
+        this.executor = ForkJoinPool.commonPool();
+    }
+
+    /**
+     * Initializes a new instance of the {@link YieldingEnumerable} class.
+     * @param state The state data. This value will be returned when calling {@link IYieldActionData#GetState()}. Can be {@code null}.
+     * @param action The action to execute.
+     * @param executor The {@link Executor} to use for executing the yielding action.
+     * @throws ArgumentNullException {@code action} and/or {@code executor} are {@code null}.
+     * @since 1.0.42-beta10
+     */
+    @APIStatus(Status = APIStatus.Status.STABLE, Since = "1.0.42-beta10")
+    public YieldingEnumerable(@AllowNull TState state, Action1<IYieldActionData<T, TState>> action, Executor executor)
+            throws ArgumentNullException
+    {
+        ArgumentNullException.ThrowIfNull(action, "action");
+        ArgumentNullException.ThrowIfNull(executor, "executor");
+        this.state = state;
+        this.action = action;
+        this.executor = executor;
     }
 
     private static final class Data<T, TS>
@@ -167,11 +189,10 @@ public final class YieldingEnumerable<T, TState>
             }
         }
 
-        @SuppressWarnings("resource")
-        public Enumerator(TState state, Action1<IYieldActionData<T, TState>> action)
+        public Enumerator(TState state, Executor exec, Action1<IYieldActionData<T, TState>> action)
         {
             temp_value = null;
-            ForkJoinPool.commonPool().execute(new WrappedAction<>(action, execution_data = new Data<>(state)));
+            exec.execute(new WrappedAction<>(action, execution_data = new Data<>(state)));
         }
 
         @Override
@@ -193,6 +214,17 @@ public final class YieldingEnumerable<T, TState>
     }
 
     /**
+     * Gets the {@link Executor} where the yielding action will be executed.
+     * @return The {@link Executor} where to execute the action returned by {@link #YieldingAction()}.
+     * @apiNote This will have the value of {@link ForkJoinPool#commonPool()} if the constructor {@link #YieldingEnumerable(Object, Action1)} was called.
+     * @since 1.0.42-beta10
+     */
+    @Pure
+    @NotNull
+    @APIStatus(Status = APIStatus.Status.STABLE, Since = "1.0.42-beta10")
+    public Executor GetExecutor() { return executor; }
+
+    /**
      * Provides the method that yields the elements to return.
      * @return The method.
      */
@@ -205,5 +237,5 @@ public final class YieldingEnumerable<T, TState>
      */
     @NotNull
     @Override
-    public IEnumerator<T> GetEnumerator() { return new Enumerator<>(state, action); }
+    public IEnumerator<T> GetEnumerator() { return new Enumerator<>(state, executor, action); }
 }

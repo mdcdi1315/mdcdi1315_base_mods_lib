@@ -2,7 +2,6 @@ package com.github.mdcdi1315.basemodslib.utils.color;
 
 import com.github.mdcdi1315.basemodslib.utils.Extensions;
 import com.github.mdcdi1315.basemodslib.codecs.CodecUtils;
-import com.github.mdcdi1315.basemodslib.codecs.IntRangeCodec;
 import com.github.mdcdi1315.basemodslib.utils.annotations.Pure;
 import com.github.mdcdi1315.basemodslib.codecs.AlternativeCodec;
 
@@ -24,7 +23,7 @@ public final class ColorHelpers
 
     private static Codec<Integer> GetRecordCodec()
     {
-        IntRangeCodec field_codec = new IntRangeCodec(0, COLOR_CHANNEL_MASK);
+        var field_codec = new ColorChannelCodec();
         return CodecUtils.CreateCodecDirect(
                 field_codec.optionalFieldOf("alpha", COLOR_CHANNEL_MASK).forGetter(ColorHelpers::GetAlpha),
                 field_codec.fieldOf("red").forGetter(ColorHelpers::GetRed),

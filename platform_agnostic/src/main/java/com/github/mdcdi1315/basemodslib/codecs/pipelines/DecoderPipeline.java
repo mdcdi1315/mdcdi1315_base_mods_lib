@@ -191,10 +191,7 @@ public abstract class DecoderPipeline<TOps>
      * of that execution, if the execution was successful.
      * @param <T> The type of the object to decode.
      * @throws ArgumentNullException {@code decoder} and/or {@code stream} and/or {@code executor} are {@code null}.
-     * @apiNote Note that the stream returned via the function reference provided in the {@code stream}
-     * parameter is auto-disposed once the encoding completes or fails. <br /> <br />
-     *
-     * The serialization exceptions, if any, are reported through the returned {@link CompletableFuture}. <br />
+     * @apiNote The serialization exceptions, if any, are reported through the returned {@link CompletableFuture}. <br />
      * The case where this method can throw is on argument validation, and only {@code null} validation is required,
      * so only {@link ArgumentNullException} is directly thrown, if any argument has an invalid value.
      */
@@ -215,10 +212,7 @@ public abstract class DecoderPipeline<TOps>
      * of that execution, if the execution was successful.
      * @param <T> The type of the object to decode.
      * @throws ArgumentNullException {@code decoder} and/or {@code stream} and/or {@code executor} are {@code null}.
-     * @apiNote Note that the stream returned via the function reference provided in the {@code stream}
-     * parameter is auto-disposed once the encoding completes or fails. <br /> <br />
-     *
-     * The serialization exceptions, if any, are reported through the returned {@link CompletableFuture}. <br />
+     * @apiNote The serialization exceptions, if any, are reported through the returned {@link CompletableFuture}. <br />
      * The case where this method can throw is on argument validation, and only {@code null} validation is required,
      * so only {@link ArgumentNullException} is directly thrown, if any argument has an invalid value.
      */

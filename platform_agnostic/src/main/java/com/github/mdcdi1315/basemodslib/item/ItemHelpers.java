@@ -2,10 +2,12 @@ package com.github.mdcdi1315.basemodslib.item;
 
 import com.github.mdcdi1315.DotNetLayer.System.ArgumentException;
 import com.github.mdcdi1315.DotNetLayer.System.ArgumentNullException;
+import com.github.mdcdi1315.DotNetLayer.System.Diagnostics.CodeAnalysis.NotNull;
 import com.github.mdcdi1315.DotNetLayer.System.Diagnostics.CodeAnalysis.MaybeNull;
 import com.github.mdcdi1315.DotNetLayer.System.Diagnostics.CodeAnalysis.ConstantExpected;
 
 import com.github.mdcdi1315.basemodslib.registries.RegistryUtils;
+import com.github.mdcdi1315.basemodslib.utils.annotations.APIStatus;
 import com.github.mdcdi1315.basemodslib.RegistryObjectNotFoundException;
 
 import net.minecraft.world.item.Item;
@@ -59,6 +61,7 @@ public final class ItemHelpers
      * @throws ArgumentException {@code name} is {@code null} or the empty string ("").
      * @throws CreativeModeTabNotFoundException The constructed creative mode tab was not found.
      */
+    @NotNull
     public static CreativeModeTab GetMinecraftCreativeModeTabChecked(@ConstantExpected String name)
             throws ArgumentException, CreativeModeTabNotFoundException
     {
@@ -83,6 +86,7 @@ public final class ItemHelpers
      * @throws ArgumentNullException {@code location} is {@code null}.
      * @throws CreativeModeTabNotFoundException The constructed creative mode tab was not found.
      */
+    @NotNull
     public static CreativeModeTab GetCreativeModeTabChecked(Identifier location)
             throws ArgumentNullException, CreativeModeTabNotFoundException
     {
@@ -104,7 +108,9 @@ public final class ItemHelpers
      * @throws RegistryObjectNotFoundException {@code location} is not a valid item declaration registered in the items registry.
      * @since 1.0.3
      */
+    @NotNull
     @SuppressWarnings("unchecked")
+    @APIStatus(Status = APIStatus.Status.STABLE, Since = "1.0.3")
     public static <T extends Item> T GetItem(Identifier location)
             throws ArgumentNullException, RegistryObjectNotFoundException
     {
@@ -117,10 +123,12 @@ public final class ItemHelpers
      * @param b The block in question to create it's corresponding item.
      * @param location The location of the block in {@code b} parameter in the block registry.
      * @return The constructed item.
+     * @deprecated Most of the time, the block item needs heavy setup in order to function properly, which is outside the scope and purpose of this method.
      */
-    public static Item GetItemForBlockSimple(Block b , Identifier location) {
-        return new BlockItem(b, new Item.Properties());
-    }
+    @NotNull
+    @Deprecated(since = "1.0.42-beta10")
+    @APIStatus(Status = APIStatus.Status.DEPRECATED_UNUSABLE, Since = "1.0.42-beta10")
+    public static Item GetItemForBlockSimple(Block b, Identifier location) { return new BlockItem(b, new Item.Properties()); }
 
     /**
      * Gets a previously registered data component type by the specified location in the data component type registry.
@@ -131,7 +139,9 @@ public final class ItemHelpers
      * @throws RegistryObjectNotFoundException {@code location} is not a valid data component type declaration registered in the data component types registry.
      * @since 1.0.20
      */
+    @NotNull
     @SuppressWarnings("unchecked")
+    @APIStatus(Status = APIStatus.Status.STABLE, Since = "1.0.20")
     public static <T> DataComponentType<T> GetDataComponentType(Identifier location)
     {
         return (DataComponentType<T>) RegistryUtils.GetRegistryObjectChecked(BuiltInRegistries.DATA_COMPONENT_TYPE, location);
